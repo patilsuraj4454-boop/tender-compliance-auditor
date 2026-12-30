@@ -8,6 +8,7 @@ from __future__ import annotations
 import base64
 import binascii
 import json
+import logging
 import os
 import sys
 from dataclasses import asdict
@@ -20,7 +21,11 @@ sys.path.insert(0, str(ROOT / "src"))
 from compliance_auditor.cli import audit  # noqa: E402
 from compliance_auditor.report import render_markdown, render_text  # noqa: E402
 
-MAX_BODY = 25 * 1024 * 1024  # 25 MB, enough for tender PDFs as base64
+logging.basicConfig(level=logging.INFO, format="%(message)s")
+LOGGER = logging.getLogger(__name__)
+def _log(event, **fields):
+    LOGGER.info(json.dumps({"event": event, **fields}))
+MAX_BODY = int(os.environ.get("MAX_BODY_BYTES", str(5 * 1024 * 1024)))
 
 
 def extract_pdf_text(pdf_bytes: bytes) -> str:
@@ -154,7 +159,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path in ("/", "/index.html", "/dashboard.html"):
             page = (ROOT / "dashboard.html").read_bytes()
             self._send(200, page, "text/html; charset=utf-8")
-        elif self.path == "/api/health":
+        elif self.path in ("/health", "/api/health"):
             self._json(200, {"status": "ok", "service": "tender-compliance-auditor"})
         elif self.path == "/api/demo":
             self._json(200, demo_payload())
@@ -165,25 +170,31 @@ class Handler(BaseHTTPRequestHandler):
         if self.path != "/api/audit":
             self._json(404, {"error": "not found"})
             return
-        length = int(self.headers.get("Content-Length") or 0)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            self._json(400, {"error": "invalid Content-Length"}); return
         if length <= 0 or length > MAX_BODY:
             self._json(413, {"error": "request body missing or too large"})
             return
         try:
             payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError("JSON object body is required")
             self._json(200, run_audit(payload))
         except (ValueError, RuntimeError) as exc:
             self._json(400, {"error": str(exc)})
         except Exception as exc:  # keep the server up on bad input
-            self._json(500, {"error": f"audit failed: {exc}"})
+            self._json(500, {"error": "internal server error"})
 
-    def log_message(self, *args) -> None:
-        pass
+    def log_message(self, format, *args) -> None:
+        _log("http_request", method=self.command, path=self.path, client=self.client_address[0])
 
 
 def main() -> None:
+    host = os.environ.get("HOST", "0.0.0.0")
     port = int(os.environ.get("PORT", "8000"))
-    server = ThreadingHTTPServer(("0.0.0.0", port), Handler)
+    server = ThreadingHTTPServer((host, port), Handler)
     print(f"Tender Compliance Auditor running at http://localhost:{port}")
     server.serve_forever()
 

@@ -264,3 +264,8 @@ document nearly covers the requirement or does not mention it at all.
 ## Web dashboard
 
 Open `dashboard.html` in any browser (no server or network needed) for an interactive compliance matrix with status/category/search filters, score donut, red/green/amber rows, tender and evidence page citations, and corrective actions.
+
+
+## Production readiness
+
+This live-wired MVP runs locally or in Docker with `HOST`/`PORT`, `/health`, request-size limits, safe JSON errors, structured JSON logs, and CI. Enterprise production still requires scanned-PDF OCR, authenticated multi-tenant storage, document retention, and human legal review. No fake external integration is included.
