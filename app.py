@@ -88,11 +88,38 @@ def run_audit(payload: dict) -> dict:
         row["status"] = finding.status.value
         row["tender_citation"] = finding.tender_citation
         row["evidence_citation"] = finding.evidence_citation
+        # TF-IDF semantic fields (additive; existing keys are unchanged).
+        # asdict already carries semantic_score / semantic_evidence_* /
+        # semantic_matched_terms; add an alias, the citation, and a
+        # grouped best-evidence object for convenience.
+        row["semantic_similarity"] = finding.semantic_score
+        row["semantic_citation"] = finding.semantic_citation
+        row["semantic_best_evidence"] = (
+            {
+                "score": finding.semantic_score,
+                "source": finding.semantic_evidence_source,
+                "page": finding.semantic_evidence_page,
+                "citation": finding.semantic_citation,
+                "text": finding.semantic_evidence_text,
+                "matched_terms": list(finding.semantic_matched_terms),
+            }
+            if finding.semantic_evidence_text else None
+        )
         findings.append(row)
     return {
         "score_percent": result.score_percent,
         "counts": result.counts,
         "total_requirements": len(result.findings),
+        # Average best-match TF-IDF cosine similarity across findings.
+        "semantic_coverage": result.semantic_coverage,
+        "average_semantic_score": result.average_semantic_score,
+        "semantic_coverage_percent": result.semantic_coverage_percent,
+        "semantic": {
+            "method": "tf-idf cosine similarity (local, standard library)",
+            "average_score": result.average_semantic_score,
+            "coverage": result.semantic_coverage,
+            "coverage_percent": result.semantic_coverage_percent,
+        },
         "findings": findings,
         "report_text": render_text(result),
         "report_markdown": render_markdown(result),

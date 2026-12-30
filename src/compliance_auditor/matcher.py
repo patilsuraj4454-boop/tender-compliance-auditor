@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from .models import AuditResult, Evidence, Finding, Requirement, Status
+from .semantic import annotate_findings
 
 
 def _fmt(value: float | None, unit: str) -> str:
@@ -20,7 +21,16 @@ def _best_numeric(candidates: list[Evidence], comparator: str) -> Evidence:
 
 
 def match(requirements: list[Requirement],
-          evidence: list[Evidence]) -> AuditResult:
+          evidence: list[Evidence],
+          evidence_texts: list[tuple[str, str]] | None = None) -> AuditResult:
+    """Verdict per requirement, plus a TF-IDF semantic match per finding.
+
+    *evidence_texts* is ``[(source_name, full_text), ...]``; when given,
+    semantic matching searches every evidence line, so even a MISSING row
+    shows its closest chunk.  Without it, semantic matching falls back to
+    the extracted evidence lines, preserving the original two-argument
+    behaviour.  Semantic scores never change a PASS/FAIL/MISSING verdict.
+    """
     by_key: dict[str, list[Evidence]] = {}
     for e in evidence:
         by_key.setdefault(e.key, []).append(e)
@@ -72,4 +82,13 @@ def match(requirements: list[Requirement],
                 else:
                     findings.append(Finding(req, Status.PASS, ev,
                                             f"{req.label} found in evidence"))
+    if evidence_texts is None:
+        # Rebuild cited pseudo-documents from extracted evidence lines.
+        by_source: dict[str, list[str]] = {}
+        for e in evidence:
+            by_source.setdefault(e.source, []).append(
+                f"[Page {e.page}]\n{e.raw}")
+        evidence_texts = [(name, "\n".join(lines))
+                          for name, lines in by_source.items()]
+    annotate_findings(findings, evidence_texts)
     return AuditResult(findings)

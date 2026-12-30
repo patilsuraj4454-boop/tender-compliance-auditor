@@ -25,7 +25,7 @@ def audit(tender_text: str, evidence_texts: list[tuple[str, str]]):
     evidence = []
     for name, text in evidence_texts:
         evidence.extend(extract_evidence(text, source=name))
-    return match(requirements, evidence)
+    return match(requirements, evidence, evidence_texts=evidence_texts)
 
 
 def main(argv: list[str] | None = None) -> int:

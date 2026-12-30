@@ -59,6 +59,11 @@ source excerpts, so an engineer can verify any row in seconds.
   (best evidence value wins), dated events checked against the matching
   deadline type (a delivery date cannot satisfy a bid-submission deadline),
   certificates checked for presence and validity.
+- **Semantic evidence matching (machine learning)**: a local TF-IDF model
+  scores every requirement against every evidence line chunk (cosine
+  similarity, 0-1) and reports the best-matching chunk, its page citation
+  and the matched terms, plus an average semantic-coverage score. See
+  "Machine learning: TF-IDF semantic matching" below.
 - **Compliance matrix** in terminal text, Markdown, or HTML with red/green
   status, required vs evidence values, a compliance score, and exact page
   citations for both sides. Page markers like `[Page 3]` in the input set
@@ -130,6 +135,8 @@ src/compliance_auditor/
                             catalogue, requirement + evidence extraction
   matcher.py                threshold / deadline / certificate matching,
                             PASS-FAIL-MISSING verdicts with reasons
+  semantic.py               TF-IDF vectorizer + cosine similarity,
+                            evidence chunking, best-match annotation
   report.py                 text, Markdown and HTML (red/green) renderers
   cli.py                    argparse CLI, --demo, --format, --out, --fail-on
 tests/test_auditor.py       unittest suite (dates, pages, extraction,
@@ -139,9 +146,100 @@ tests/test_auditor.py       unittest suite (dates, pages, extraction,
 Data flow: tender text → `extract_requirements` → requirements;
 invoice/lab text → `extract_evidence` → evidence; `match` pairs them by
 canonical key (e.g. `compressive_strength`, `iso_9001`,
-`deadline_completion`) and emits findings; a renderer turns findings into
-the matrix. Extraction is rule-based and deterministic, so every verdict is
-traceable to a quoted source line and page — no black box.
+`deadline_completion`) and emits findings; the TF-IDF model in
+`semantic.py` then annotates each finding with its closest evidence chunk;
+a renderer turns findings into the matrix. Extraction and verdicts are
+rule-based and deterministic, so every verdict is traceable to a quoted
+source line and page — no black box.
+
+## Machine learning: TF-IDF semantic matching
+
+Alongside the rule-based verdicts, the auditor runs a small local
+machine-learning model — TF-IDF (term frequency–inverse document
+frequency) with cosine similarity — that measures how strongly the
+*wording* of the evidence covers each requirement. It is implemented in
+`src/compliance_auditor/semantic.py` using only the Python standard
+library: no network calls, no API key, no third-party packages, and no
+training data to download. The model is fitted fresh on each audit's own
+documents, so it works fully offline and deterministically (the same
+input always gives the same scores).
+
+### How it works
+
+1. **Chunking.** Each evidence document is split into chunks, one
+   non-empty line per chunk, keeping the source name and page of every
+   chunk so a match can cite e.g. `sample_lab_report p.2`.
+2. **Tokenisation.** Requirement lines and evidence chunks are lowercased
+   and split into word/number tokens. English stopwords and tender
+   boilerplate ("shall", "must", "submit", "enclosed", …) are removed,
+   plurals are folded ("certificates" → "certificate"), a few domain
+   variants are normalised ("GSTIN" → "gst", "laboratory" → "lab"), and
+   numbers are kept because grades, strengths and certificate codes
+   ("25", "0.50", "9001") are strong matching signals.
+3. **TF-IDF weighting.** Inverse document frequency is learned from this
+   audit's corpus (all requirement lines plus all evidence chunks), so a
+   term appearing everywhere ("certificate") weighs less than a rare,
+   discriminating term ("compressive", "nabl"). Term frequency is
+   sublinear (`1 + log(count)`) and IDF is smoothed
+   (`log((1 + N) / (1 + df)) + 1`). Each text becomes a sparse vector —
+   a plain `dict` of term → weight — L2-normalised to unit length.
+4. **Cosine similarity.** For each requirement, the cosine similarity
+   between its vector and every evidence-chunk vector is computed. The
+   score is in `[0.0, 1.0]`: 1.0 for identical wording, 0.0 when no
+   terms are shared. The best chunk, its citation, the score, and the
+   matched terms ranked by their contribution to the score are attached
+   to the finding. The mean best-match score across findings is reported
+   as **semantic coverage**.
+
+On the bundled sample this gives semantic coverage of about 0.54, with
+per-requirement scores such as material test certificate ≈ 0.91,
+ISO 9001 certificate ≈ 0.85, compressive strength ≈ 0.64 (closest chunk:
+"Compressive strength achieved: 21.5 MPa at 28 days."), and the missing
+NABL accreditation much lower, because no evidence line really covers it.
+That last case is the point: a MISSING or FAIL row still shows its
+closest evidence chunk, so a reviewer can see at a glance whether the
+document nearly covers the requirement or does not mention it at all.
+
+### Where the scores appear
+
+- **Reports**: text, Markdown and HTML matrices show the semantic
+  coverage in the header and a per-row semantic score with the
+  best-chunk citation; the Markdown source excerpts also quote the
+  best-matching chunk and its matched terms.
+- **JSON API** (`POST /api/audit`, `GET /api/demo`): each finding gains
+  `semantic_score` (alias `semantic_similarity`), `semantic_citation`,
+  `semantic_evidence_source`, `semantic_evidence_page`,
+  `semantic_evidence_text`, `semantic_matched_terms` and a grouped
+  `semantic_best_evidence` object (or `null` when nothing matched); the
+  top level gains `semantic_coverage`, `average_semantic_score`,
+  `semantic_coverage_percent` and a `semantic` summary object. These
+  fields are purely additive — existing fields are unchanged.
+- **Library**: `finding.semantic_score`, `finding.semantic_citation`,
+  `result.semantic_coverage`, plus the reusable pieces
+  `TfidfVectorizer`, `cosine_similarity`, `similarity`, `tokenize`,
+  `chunk_evidence`, `rank_chunks` and `best_semantic_match`.
+
+### Limitations
+
+- **Similarity is not compliance.** The score measures wording overlap
+  only. An expired insurance certificate scores well against an
+  insurance requirement while the verdict is still FAIL; the
+  PASS/FAIL/MISSING decision always comes from the rule-based matcher
+  (thresholds, dates, negation), never from the similarity score.
+- **Lexical, not conceptual.** TF-IDF matches shared terms, not meaning:
+  synonyms that share no words ("cube strength" vs "compressive
+  strength") score low unless covered by the small normalisation map,
+  and there are no learned word embeddings.
+- **Negation and numbers are not understood.** "Not enclosed" and
+  "enclosed" look similar, and shared dates/numbers can lift an
+  unrelated chunk (a deadline line and an invoice date share month/year
+  tokens). Read the quoted chunk, not just the number.
+- **Small-corpus IDF.** With only a handful of chunks, IDF weights are
+  coarse and scores are best compared within one audit, not across
+  different document sets. Line-level chunking can also split a
+  requirement whose evidence is spread over several lines.
+- **English-oriented** stopwords and plural folding; other languages
+  will still tokenise but score less reliably.
 
 ## Roadmap
 
