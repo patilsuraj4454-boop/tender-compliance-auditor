@@ -5,6 +5,29 @@ reports) against the requirements buried in a construction tender, and
 produces a red/green compliance matrix where **every row cites the exact
 tender page and the exact evidence page**.
 
+## Quickstart
+
+```bash
+git clone <this-repo-url>
+cd tender-compliance-auditor
+pip install -r requirements.txt   # optional: enables PDF upload (pypdf)
+python app.py
+```
+
+Open http://localhost:8000 for the dashboard. The JSON API accepts your own
+documents: `POST /api/audit` with `{"tender_text": "...", "evidence":
+[{"name": "invoice", "text": "..."}]}`, or send PDFs as base64 in
+`tender_pdf_base64` / `{"name": "invoice", "pdf_base64": "..."}` (needs
+pypdf; without it, paste extracted text instead). `GET /api/demo` runs the
+bundled sample, `GET /api/health` is a liveness check.
+
+With Docker instead:
+
+```bash
+docker build -t tender-compliance-auditor .
+docker run -p 8000:8000 tender-compliance-auditor
+```
+
 ## Problem
 
 Tender documents run to dozens or hundreds of pages. Requirements —

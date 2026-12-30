@@ -1,0 +1,4 @@
+# Optional: enables PDF upload in app.py / CLI text extraction.
+# The core auditor runs on the standard library alone; without pypdf,
+# paste extracted document text instead of uploading PDFs.
+pypdf>=4.0
