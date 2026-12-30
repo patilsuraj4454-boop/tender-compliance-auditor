@@ -1,0 +1,13 @@
+[Page 1]
+CUBE TEST REPORT - Site Laboratory
+Report date: 14 January 2027
+Concrete grade M20 concrete cubes tested (trial mix).
+
+[Page 2]
+Results:
+Compressive strength achieved: 21.5 MPa at 28 days.
+Slab thickness measured 150 mm.
+Slump measured 85 mm.
+Water-cement ratio recorded 0.55.
+Curing period observed 7 days.
+Insurance cover certificate expired.

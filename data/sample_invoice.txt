@@ -1,0 +1,17 @@
+[Page 1]
+TAX INVOICE No. INV-8841
+Supplier: Shree Constructions, Kolhapur
+GSTIN: 27ABCDE1234F1Z5
+PAN: ABCDE1234F
+Invoice date: 10 January 2027
+Delivery date: 12 January 2027
+
+[Page 2]
+Items supplied:
+Ready-mix concrete, M25 grade concrete, quantity 42 cum
+TMT steel bars Fe500, quantity 6 tonnes
+OPC cement 53 grade cement, 400 bags
+ISO 9001 certificate enclosed.
+BIS certification mark on cement bags verified.
+EMD receipt enclosed with bid.
+Material test certificate enclosed for steel lot.
