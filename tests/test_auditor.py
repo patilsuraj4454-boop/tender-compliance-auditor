@@ -22,6 +22,9 @@ class TestDatesAndPages(unittest.TestCase):
         self.assertEqual(parse_date("due January 15, 2027"), "2027-01-15")
         self.assertEqual(parse_date("due 15/01/2027"), "2027-01-15")
         self.assertEqual(parse_date("due 2027-01-15"), "2027-01-15")
+        self.assertEqual(parse_date("due 15-Jan-2027"), "2027-01-15")
+        self.assertEqual(parse_date("due 15 Sept 2027"), "2027-09-15")
+        self.assertEqual(parse_date("due 15 Jan. 2027"), "2027-01-15")
         self.assertEqual(parse_date("no date here"), "")
         self.assertEqual(parse_date("due 99 January 2027"), "")
 

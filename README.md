@@ -113,7 +113,8 @@ Bidder must submit ISO 9001 certificate copy.
 ```
 
 `--- Page 3 ---` and `Page 3 of 12` markers are also recognised. Dates may
-be `15 January 2027`, `January 15, 2027`, `15/01/2027`, or `2027-01-15`.
+be `15 January 2027`, `January 15, 2027`, `15/01/2027`, `2027-01-15`, or
+abbreviated forms such as `15-Jan-2027` and `15 Sept 2027`.
 
 ### Library use
 

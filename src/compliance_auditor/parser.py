@@ -20,12 +20,13 @@ _MONTHS = {m: i + 1 for i, m in enumerate(
     ["january", "february", "march", "april", "may", "june", "july",
      "august", "september", "october", "november", "december"])}
 _MONTHS.update({m[:3]: v for m, v in list(_MONTHS.items())})
+_MONTHS["sept"] = 9
 
 _DATE_PATTERNS = [
     re.compile(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b"),                                  # 2027-01-15
     re.compile(r"\b(\d{1,2})[/.](\d{1,2})[/.](\d{4})\b"),                            # 15/01/2027 (DMY)
-    re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+([A-Za-z]+)\s+(\d{4})\b"),           # 15 January 2027
-    re.compile(r"\b([A-Za-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b"),          # January 15, 2027
+    re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?[\s-]+([A-Za-z]+)\.?[\s-]+(\d{4})\b"),   # 15 January 2027 / 15-Jan-2027
+    re.compile(r"\b([A-Za-z]+)\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})\b"),       # January 15, 2027
 ]
 
 
